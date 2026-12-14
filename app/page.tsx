@@ -192,7 +192,8 @@ function Dashboard({
   const alpaca = status?.info.alpaca as { ok: boolean; failingSince: string | null; lastError: string | null } | undefined;
   const problems = [
     ...(stale ? [`The monitor hasn't checked in since ${ago(status!.updated_at)}: it may have stopped. Check Railway's logs.`] : []),
-    ...((status?.info.problems as string[] | undefined) ?? []),
+    // A down stream isn't a problem while the 15-second fallback delivers news.
+    ...((status?.info.problems as string[] | undefined) ?? []).filter((p) => !p.startsWith("The live news stream")),
   ];
   const originGroups: [string, AlertRow[]][] = ORIGINS.map((o): [string, AlertRow[]] => [o, alerts.filter((a) => (a.origin ?? "Other") === o)]).filter(
     ([, rows]) => rows.length > 0,

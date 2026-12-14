@@ -17,7 +17,7 @@ test("rejected keys are a problem after 5 minutes, even with the market closed",
 
 test("stream down and news silence count only in market hours", () => {
   const down = { ...base, streamDownSince: now - 20 * 60_000, lastNewsAt: now - 40 * 60_000 };
-  assert.deepEqual(openProblems(down).map((x) => x.code), ["news_stream", "no_news"]);
+  assert.deepEqual(openProblems(down).map((x) => x.code), ["no_news"], "a down stream alone isn't a problem");
   assert.deepEqual(openProblems({ ...down, marketOpen: false }), []);
   // Just after the open, silence is measured from the open.
   assert.deepEqual(openProblems({ ...base, lastNewsAt: null, openedAt: now - 10 * 60_000 }), []);

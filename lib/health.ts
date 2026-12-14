@@ -28,9 +28,8 @@ export function openProblems(h: HealthInput): Problem[] {
     });
   }
   if (!h.marketOpen) return out;
-  if (h.streamDownSince != null && h.now - h.streamDownSince >= 15 * 60_000) {
-    out.push({ code: "news_stream", text: `The live news stream has been down for ${min(h.now - h.streamDownSince)} minutes during market hours.` });
-  }
+  // The live stream being down isn't a problem on its own: the monitor fetches news every 15 seconds
+  // instead. What matters is news actually arriving, checked below.
   const quietSince = Math.max(h.lastNewsAt ?? 0, h.openedAt ?? 0);
   if (h.openedAt != null && h.now - quietSince >= 30 * 60_000) {
     out.push({ code: "no_news", text: `No headlines have arrived for ${min(h.now - quietSince)} minutes during market hours.` });
