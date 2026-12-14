@@ -43,6 +43,8 @@ export type Watch = Tracking & {
 };
 
 export type GapWatch = Tracking & {
+  /** When this watch stops (earnings gaps are watched longer than other pre-open news). */
+  endAt?: number;
   /** How many headlines about this stock came out while the market was closed. */
   newsCount: number;
   prevClose?: number;

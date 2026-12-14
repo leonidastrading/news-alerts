@@ -134,6 +134,8 @@ const stats = {
   missScans: 0,
   lastNewsAt: null as string | null,
   lastError: null as string | null,
+  /** Why the news stream last failed to connect (e.g. "406 connection limit exceeded"). */
+  streamError: null as string | null,
 };
 
 function noteError(where: string, e: unknown) {
@@ -190,12 +192,16 @@ function connectNews(attempt = 0) {
       else if (m.T === "success" && m.msg === "authenticated") ws.send(JSON.stringify({ action: "subscribe", news: ["*"] }));
       else if (m.T === "subscription") {
         stats.stream = "live";
+        stats.streamError = null;
         streamDownSince = null;
         attempt = 0;
         log("news stream live");
         if (market?.is_open) void saveStatus();
       } else if (m.T === "n") onNews(toNewsItem(m as Parameters<typeof toNewsItem>[0]));
-      else if (m.T === "error") noteError("news stream", `${m.code} ${m.msg}`);
+      else if (m.T === "error") {
+        stats.streamError = `${m.code} ${m.msg}`;
+        noteError("news stream", `${m.code} ${m.msg}`);
+      }
     }
   };
   ws.onclose = () => {
@@ -252,6 +258,8 @@ async function setUpOpen(today: string, now: number) {
   if (!todayCal || !prev) return;
   const openAt = nyToUtc(today, todayCal.open);
   const endAt = openAt + cfg.openWatchMinutes * 60_000;
+  // Earnings gaps can drift all morning (Boeing, Oct 27): watch those until EARNINGS_WATCH_UNTIL, short of the close.
+  const earningsEndAt = Math.max(endAt, Math.min(nyToUtc(today, cfg.earningsWatchUntil), nyToUtc(today, todayCal.close) - 30 * 60_000));
   prevCloseAt = nyToUtc(prev.date, prev.close);
   const items = await newsBetween(new Date(prevCloseAt), new Date(openAt));
   items.forEach(logHeadline);
@@ -266,9 +274,10 @@ async function setUpOpen(today: string, now: number) {
     .slice(0, 400);
   const gw = new Map<string, TrackedGap>();
   for (const [symbol, { news, count, earnings }] of byTicker) {
-    gw.set(symbol, { symbol, news, newsCount: count, earnings, seenAt: now, hits: 0, direction: 0 });
+    gw.set(symbol, { symbol, news, newsCount: count, earnings, endAt: earnings ? earningsEndAt : endAt, seenAt: now, hits: 0, direction: 0 });
   }
-  session = { date: today, openAt, rangeEnd: openAt + cfg.openRangeMinutes * 60_000, endAt, ranged: false, watches: gw };
+  const sessionEnd = Math.max(endAt, ...[...gw.values()].map((g) => g.endAt ?? endAt));
+  session = { date: today, openAt, rangeEnd: openAt + cfg.openRangeMinutes * 60_000, endAt: sessionEnd, ranged: false, watches: gw };
   stats.preOpenWatched += gw.size;
   log(`open: ${items.length} headlines since the last close, watching ${gw.size} stocks for an opening-range break`);
 }
@@ -291,7 +300,8 @@ async function setRanges(s: OpenSession) {
       continue;
     }
     const gap = snap.prevClose ? r.open / snap.prevClose - 1 : 0;
-    const why = Math.abs(gap) < cfg.minGap ? `gap under ${cfg.minGap * 100}%` : (await isFund(sym)) ? "fund or ETF" : null;
+    const minGap = g.earnings ? cfg.minEarningsGap : cfg.minGap;
+    const why = Math.abs(gap) < minGap ? `gap under ${minGap * 100}%` : (await isFund(sym)) ? "fund or ETF" : null;
     if (why) {
       s.watches.delete(sym);
       logWatch(sym, { kind: "preopen", startedAt: g.seenAt, outcome: `filtered: ${why}`, maxMove: null, preMove: gap });
@@ -351,7 +361,7 @@ async function checkPrices() {
     for (const [symbol, g] of gapping.watches) {
       const s = snaps[symbol];
       if (!s) continue;
-      const verdict = evaluateBreakout(g, s, now, gapping.endAt, cfg);
+      const verdict = evaluateBreakout(g, s, now, g.endAt ?? gapping.endAt, cfg);
       if (g.open && g.lastPrice !== undefined) {
         const m = g.lastPrice / g.open - 1;
         if (g.maxMove === undefined || Math.abs(m) > Math.abs(g.maxMove)) g.maxMove = m;
@@ -459,7 +469,15 @@ async function fire(move: NewAlert) {
     sentDay = nyDate(now);
     sentToday = [];
   }
-  const capped = overAlertLimit(sentToday, now, cfg);
+  // Intraday news is logged only (INTRADAY_TRADING): two months showed no edge following or fading it.
+  if (a.kind === "intraday" && !cfg.intradayTrading) {
+    log(`ALERT (logged only: intraday) ${a.symbol} ${move.direction > 0 ? "up" : "down"} after "${a.headline}"`);
+    await setTradeOpened(id, "skipped: intraday news is logged only", null, null);
+    return;
+  }
+  // Earnings gaps cluster in the first minutes after the open, so they get a bigger 5-minute cap.
+  const earnings = a.kind === "preopen" && a.category === "Earnings";
+  const capped = overAlertLimit(sentToday, now, earnings ? { ...cfg, maxAlertsPer5Min: cfg.maxEarningsPer5Min } : cfg);
   if (capped) {
     log(`ALERT (capped: ${capped}) ${a.kind} ${a.symbol} after "${a.headline}"`);
     stats.lastError = `${new Date(now).toISOString()} alert cap: ${capped}; later alerts are recorded but not emailed or traded`;
@@ -806,7 +824,8 @@ async function checkHealth() {
     now,
     marketOpen,
     authFailingSince: alpacaAuth.failingSince,
-    streamDownSince,
+    // Minutes before today's session started don't count (weekends, nights).
+    streamDownSince: streamDownSince == null ? null : Math.max(streamDownSince, sessionSeenAt ?? streamDownSince),
     lastNewsAt: lastNewsReceivedAt,
     openedAt: marketOpen && sessionDate === nyDate(now) ? sessionSeenAt : null,
   });

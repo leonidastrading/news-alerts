@@ -25,7 +25,36 @@ export function noteAuth(ok: boolean, error?: string) {
   }
 }
 
+// Alpaca allows about 200 requests a minute per account; stay under it so the busy open doesn't get
+// "429 too many requests" (Dec 9), and wait and retry when it happens anyway.
+const PER_MINUTE = 170;
+const sent: number[] = [];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function slot() {
+  for (;;) {
+    const now = Date.now();
+    while (sent.length && now - sent[0] >= 60_000) sent.shift();
+    if (sent.length < PER_MINUTE) {
+      sent.push(now);
+      return;
+    }
+    await sleep(60_000 - (now - sent[0]) + 10);
+  }
+}
+
 async function call<T>(base: string, path: string, init: RequestInit = {}): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await callOnce<T>(base, path, init);
+    } catch (e) {
+      if (!String(e).includes("HTTP 429") || attempt >= 2) throw e;
+      await sleep(2_000 * 2 ** attempt);
+    }
+  }
+}
+
+async function callOnce<T>(base: string, path: string, init: RequestInit): Promise<T> {
+  await slot();
   const { key, secret } = credentials();
   const res = await fetch(base + path, {
     ...init,

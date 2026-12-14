@@ -75,6 +75,12 @@ export type Config = {
    */
   fadeIntradayUp: boolean;
   fadeEarningsUp: boolean;
+  /** Paper-trade and email intraday news alerts; off (the default since Dec 14) logs them only. */
+  intradayTrading: boolean;
+  /** Earnings gaps: the smaller gap they need (fraction), how late (New York "HH:MM") a break still counts, and their own 5-minute cap. */
+  minEarningsGap: number;
+  earningsWatchUntil: string;
+  maxEarningsPer5Min: number;
 };
 
 export function loadConfig(): Config {
@@ -112,5 +118,9 @@ export function loadConfig(): Config {
     minGap: num("MIN_GAP_PCT", 3) / 100,
     fadeIntradayUp: (process.env.FADE_INTRADAY_UP ?? "on").toLowerCase() !== "off",
     fadeEarningsUp: (process.env.FADE_EARNINGS_UP ?? "on").toLowerCase() !== "off",
+    intradayTrading: (process.env.INTRADAY_TRADING ?? "off").toLowerCase() === "on",
+    minEarningsGap: num("MIN_EARNINGS_GAP_PCT", 1) / 100,
+    earningsWatchUntil: process.env.EARNINGS_WATCH_UNTIL || "14:00",
+    maxEarningsPer5Min: num("MAX_EARNINGS_PER_5_MIN", 10),
   };
 }
