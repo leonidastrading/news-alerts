@@ -13,7 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="wrap">{children}</main>
         <footer className="footer">
           <div className="wrap">
-            News: Benzinga via Alpaca. Prices: IEX via Alpaca. Trades are placed on an Alpaca paper account; no real money.
+            News: Alpaca&rsquo;s news feed (Benzinga, fiscal.ai). Prices: IEX via Alpaca. Trades are placed on an Alpaca paper account; no real money.
             Not investment advice.
           </div>
         </footer>

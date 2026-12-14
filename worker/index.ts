@@ -469,10 +469,11 @@ async function fire(move: NewAlert) {
     sentDay = nyDate(now);
     sentToday = [];
   }
-  // Intraday news is logged only (INTRADAY_TRADING): two months showed no edge following or fading it.
-  if (a.kind === "intraday" && !cfg.intradayTrading) {
+  // Intraday news: only fades of rises are traded by default (INTRADAY_TRADING); following drops lost money.
+  if (a.kind === "intraday" && (cfg.intradayTrading === "off" || (cfg.intradayTrading === "fade" && !a.faded))) {
     log(`ALERT (logged only: intraday) ${a.symbol} ${move.direction > 0 ? "up" : "down"} after "${a.headline}"`);
-    await setTradeOpened(id, "skipped: intraday news is logged only", null, null);
+    const what = cfg.intradayTrading === "fade" ? "only rises are traded intraday; drops are logged" : "intraday news is logged only";
+    await setTradeOpened(id, `skipped: ${what}`, null, null);
     return;
   }
   // Earnings gaps cluster in the first minutes after the open, so they get a bigger 5-minute cap.

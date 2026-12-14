@@ -75,8 +75,12 @@ export type Config = {
    */
   fadeIntradayUp: boolean;
   fadeEarningsUp: boolean;
-  /** Paper-trade and email intraday news alerts; off (the default since Dec 14) logs them only. */
-  intradayTrading: boolean;
+  /**
+   * Which intraday news alerts are paper-traded and emailed: "fade" (the default since Dec 14) only
+   * rises being faded, "on" all of them, "off" none. Through Dec 14 fading rises broke even (+0.38%
+   * vs the market) while following drops lost (−$384 on 40 trades).
+   */
+  intradayTrading: "off" | "fade" | "on";
   /** Earnings gaps: the smaller gap they need (fraction), how late (New York "HH:MM") a break still counts, and their own 5-minute cap. */
   minEarningsGap: number;
   earningsWatchUntil: string;
@@ -118,7 +122,9 @@ export function loadConfig(): Config {
     minGap: num("MIN_GAP_PCT", 3) / 100,
     fadeIntradayUp: (process.env.FADE_INTRADAY_UP ?? "on").toLowerCase() !== "off",
     fadeEarningsUp: (process.env.FADE_EARNINGS_UP ?? "on").toLowerCase() !== "off",
-    intradayTrading: (process.env.INTRADAY_TRADING ?? "off").toLowerCase() === "on",
+    intradayTrading: (["off", "on"].includes((process.env.INTRADAY_TRADING ?? "").toLowerCase())
+      ? process.env.INTRADAY_TRADING!.toLowerCase()
+      : "fade") as Config["intradayTrading"],
     minEarningsGap: num("MIN_EARNINGS_GAP_PCT", 1) / 100,
     earningsWatchUntil: process.env.EARNINGS_WATCH_UNTIL || "14:00",
     maxEarningsPer5Min: num("MAX_EARNINGS_PER_5_MIN", 10),
