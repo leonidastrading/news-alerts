@@ -816,6 +816,9 @@ let lastNewsReceivedAt: number | null = null;
 let streamDownSince: number | null = Date.now();
 let sessionSeenAt: number | null = null;
 let healthProblems: Problem[] = [];
+let emailedDay = "";
+const emailedToday = new Set<string>();
+const emailedOpen = new Set<string>();
 
 async function checkHealth() {
   const now = Date.now();
@@ -836,10 +839,26 @@ async function checkHealth() {
   healthProblems = problems;
   if (opened.length === 0 && !cleared) return;
   void saveStatus();
-  const subject = cleared ? "News Alerts: working again" : `News Alerts problem: ${opened.map((p) => p.text.split(" for ")[0].split(":")[0]).join("; ")}`;
+  // One email per kind of problem per day, and a "working again" only after one was sent.
+  const today = nyDate(now);
+  if (emailedDay !== today) {
+    emailedDay = today;
+    emailedToday.clear();
+  }
+  const fresh = opened.filter((p) => !emailedToday.has(p.code));
+  if (cleared ? emailedOpen.size === 0 : fresh.length === 0) return;
+  fresh.forEach((p) => {
+    emailedToday.add(p.code);
+    emailedOpen.add(p.code);
+  });
+  if (cleared) emailedOpen.clear();
+  const subject = cleared ? "News Alerts: working again" : `News Alerts problem: ${fresh.map((p) => p.text.split(" for ")[0].split(":")[0]).join("; ")}`;
   const lines = cleared
     ? ["The monitor is working again: Alpaca accepts the keys and news is coming in."]
-    : [...opened.map((p) => p.text), "No alerts or trades happen until this is fixed."];
+    : [
+        ...fresh.map((p) => p.text),
+        fresh.some((p) => p.code === "alpaca_keys") ? "No alerts or trades happen until this is fixed." : "Alerts resume as soon as headlines arrive again.",
+      ];
   log(`health: ${subject}`);
   await sendNoticeEmail(subject.slice(0, 150), lines).catch((e) => noteError("health email", e));
 }
