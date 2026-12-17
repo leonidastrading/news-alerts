@@ -91,7 +91,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           Two strategies are traded, both short. <strong>Earnings gaps:</strong> a stock whose overnight news includes an earnings
           report or guidance, that gapped 1% or more and breaks out of its first {process.env.OPEN_RANGE_MINUTES ?? "5"} minutes&rsquo;
           range before 2 PM; gap-downs are followed, gap-ups are faded. <strong>Intraday rises:</strong> a stock up{" "}
-          {process.env.MOVE_PCT ?? "1.5"}% after a headline is faded, since rises on news tended to reverse. Each trade is emailed,
+          {process.env.MOVE_PCT ?? "1.5"}% after a headline is faded, since rises on news tended to reverse. Each trade is
           entered with a limit order and closed at 3:55 PM. Intraday drops and other pre-open gaps of 3% or more are logged with their
           results but not traded. &ldquo;vs market&rdquo; subtracts what the same trade in SPY did over the same time.
         </p>

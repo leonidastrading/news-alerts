@@ -503,9 +503,10 @@ async function fire(move: NewAlert) {
     trade = await openTrade(id, a.symbol, a.direction, a.price);
     if (a.faded) trade += " (fading the rise)";
   }
-  await sendAlertEmail({ ...a, minutesAfterNews: (a.alertedAt.getTime() - Date.parse(a.newsAt)) / 60_000, trade }).catch((e) =>
-    noteError(`email ${a.symbol}`, e),
-  );
+  if (cfg.emailAlerts)
+    await sendAlertEmail({ ...a, minutesAfterNews: (a.alertedAt.getTime() - Date.parse(a.newsAt)) / 60_000, trade }).catch((e) =>
+      noteError(`email ${a.symbol}`, e),
+    );
 }
 
 // ---------- Missed moves ----------

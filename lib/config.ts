@@ -85,6 +85,8 @@ export type Config = {
   minEarningsGap: number;
   earningsWatchUntil: string;
   maxEarningsPer5Min: number;
+  /** Email each traded alert (EMAIL_ALERTS=on); off by default since Dec 17, alerts are on the dashboard. Health problems still email. */
+  emailAlerts: boolean;
 };
 
 export function loadConfig(): Config {
@@ -128,5 +130,6 @@ export function loadConfig(): Config {
     minEarningsGap: num("MIN_EARNINGS_GAP_PCT", 1) / 100,
     earningsWatchUntil: process.env.EARNINGS_WATCH_UNTIL || "14:00",
     maxEarningsPer5Min: num("MAX_EARNINGS_PER_5_MIN", 10),
+    emailAlerts: (process.env.EMAIL_ALERTS ?? "off").toLowerCase() === "on",
   };
 }
